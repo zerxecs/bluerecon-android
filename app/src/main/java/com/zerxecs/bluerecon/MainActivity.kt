@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Ready. Scan only in environments where you have permission.")
     private var gattLines by mutableStateOf(emptyList<String>())
     private var selectedDevice by mutableStateOf<ScanDevice?>(null)
+    private var showAssessment by mutableStateOf(false)
+    private var assessmentLines by mutableStateOf(emptyList<String>())
 
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.all { it }) startScan() else status = "Bluetooth permissions are required to scan."
@@ -50,7 +52,10 @@ class MainActivity : ComponentActivity() {
             }
         }, { message -> runOnUiThread { status = message; scanning = false } })
         gattInspector = GattInspector(this, { message -> runOnUiThread { status = message } },
-            { lines -> runOnUiThread { gattLines = lines } })
+            { lines -> runOnUiThread {
+                gattLines = lines
+                if (showAssessment && selectedDevice != null) assessmentLines = SecurityAssessment.buildReport(this, selectedDevice!!.address, lines)
+            } })
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -60,8 +65,8 @@ class MainActivity : ComponentActivity() {
             )) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
-                        Text("BlueRecon 2.0", style = MaterialTheme.typography.headlineLarge)
-                        Text("BLE RECONNAISSANCE / ADVERTISEMENT ANALYSIS", style = MaterialTheme.typography.labelSmall,
+                        Text("BlueRecon 2.1", style = MaterialTheme.typography.headlineLarge)
+                        Text("BLE RECONNAISSANCE / SECURITY ASSESSMENT", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(12.dp))
                         Text(status, style = MaterialTheme.typography.bodySmall)
@@ -70,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { requestPermissionsAndScan() }, enabled = !scanning) { Text("Scan") }
                             OutlinedButton(onClick = { bleScanner.stop(); scanning = false; status = "Scan stopped." }, enabled = scanning) { Text("Stop") }
                             OutlinedButton(onClick = { exportJson() }, enabled = devices.isNotEmpty()) { Text("Export") }
+                            OutlinedButton(onClick = { showAssessment = !showAssessment; if (!showAssessment) assessmentLines = emptyList() }) { Text(if (showAssessment) "Hide assessment" else "Security lab") }
                         }
                         Spacer(Modifier.height(10.dp))
                         Text("DISCOVERED DEVICES (${devices.size})", style = MaterialTheme.typography.titleSmall)
@@ -79,8 +85,24 @@ class MainActivity : ComponentActivity() {
                                     item = item,
                                     onCopyDevice = { copyText("BLE device", deviceSummary(item)) },
                                     onCopyAdvertisement = { copyText("BLE advertisement JSON", deviceJson(item).toString(2)) },
-                                    onInspect = { inspect(item) }
+                                    onInspect = { inspect(item) },
+                                    onAssess = { selectedDevice = item; showAssessment = true; assessmentLines = SecurityAssessment.buildReport(this@MainActivity, item.address, emptyList()); inspect(item) }
                                 )
+                            }
+                        }
+                        if (showAssessment) {
+                            Spacer(Modifier.height(8.dp))
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("BLUETOOTH SECURITY ASSESSMENT", style = MaterialTheme.typography.titleSmall)
+                                    Text(selectedDevice?.let { "${it.name} • ${it.address}" } ?: "Select a discovered device", style = MaterialTheme.typography.bodySmall)
+                                    if (assessmentLines.isEmpty()) Text("Select Security assessment on a device to begin.", style = MaterialTheme.typography.bodySmall)
+                                    assessmentLines.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        TextButton(onClick = { selectedDevice?.let { inspect(it) } }, enabled = selectedDevice != null) { Text("Refresh GATT") }
+                                        TextButton(onClick = { selectedDevice?.let { assessmentLines = SecurityAssessment.buildReport(this@MainActivity, it.address, gattLines); copyText("BlueRecon security assessment", assessmentLines.joinToString("\n")) } }, enabled = selectedDevice != null) { Text("Copy report") }
+                                    }
+                                }
                             }
                         }
                         if (gattLines.isNotEmpty()) {
@@ -110,7 +132,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun DeviceCard(item: ScanDevice, onCopyDevice: () -> Unit, onCopyAdvertisement: () -> Unit, onInspect: () -> Unit) {
+    private fun DeviceCard(item: ScanDevice, onCopyDevice: () -> Unit, onCopyAdvertisement: () -> Unit, onInspect: () -> Unit, onAssess: () -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium)
@@ -133,6 +155,7 @@ class MainActivity : ComponentActivity() {
                     TextButton(onClick = onCopyDevice) { Text("Copy device") }
                     TextButton(onClick = onCopyAdvertisement) { Text("Copy advertisement") }
                     TextButton(onClick = onInspect) { Text("Inspect GATT") }
+                    TextButton(onClick = onAssess) { Text("Security assessment") }
                 }
             }
         }
