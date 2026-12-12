@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.Context
+import android.util.SparseArray
 
 class BleScanner(context: Context, private val onDevice: (ScanDevice) -> Unit, private val onError: (String) -> Unit) {
     private val adapter: BluetoothAdapter? =
@@ -19,8 +20,29 @@ class BleScanner(context: Context, private val onDevice: (ScanDevice) -> Unit, p
             val device = result.device
             val name = record?.deviceName ?: runCatching { device.name }.getOrNull() ?: "Unknown device"
             val uuids = record?.serviceUuids?.map { it.toString() }.orEmpty()
-            onDevice(ScanDevice(name, device.address ?: "Unavailable", result.rssi, uuids))
+            val manufacturer = linkedMapOf<Int, String>()
+            record?.manufacturerSpecificData?.let { data: SparseArray<ByteArray> ->
+                for (i in 0 until data.size()) {
+                    val companyId = data.keyAt(i)
+                    manufacturer[companyId] = data.valueAt(i).toHex()
+                }
+            }
+            val serviceData = record?.serviceData?.mapKeys { it.key.toString() }
+                ?.mapValues { it.value.toHex() }.orEmpty()
+            onDevice(
+                ScanDevice(
+                    name = name,
+                    address = device.address ?: "Unavailable",
+                    rssi = result.rssi,
+                    serviceUuids = uuids,
+                    txPower = record?.txPowerLevel?.takeIf { it != Int.MIN_VALUE },
+                    advertiseFlags = record?.advertiseFlags,
+                    manufacturerData = manufacturer,
+                    serviceData = serviceData
+                )
+            )
         }
+
         override fun onScanFailed(errorCode: Int) {
             scanning = false
             onError("BLE scan failed (code $errorCode). Check Bluetooth and permissions.")
@@ -46,4 +68,6 @@ class BleScanner(context: Context, private val onDevice: (ScanDevice) -> Unit, p
         try { scanner?.stopScan(callback) } catch (_: Exception) { }
         scanning = false
     }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02X".format(it) }
 }
