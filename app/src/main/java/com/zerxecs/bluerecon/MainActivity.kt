@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text("DISCOVERED DEVICES (${devices.size})", style = MaterialTheme.typography.titleSmall)
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyColumn(Modifier.heightIn(max = 190.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(devices, key = { it.address }) { item ->
                                 DeviceCard(
                                     item = item,
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                                     TextButton(onClick = { gattInspector.close(); status = "GATT connection closed." }) { Text("Disconnect") }
                                 }
                             }
-                            LazyColumn(Modifier.heightIn(max = 210.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            LazyColumn(Modifier.weight(1f).heightIn(min = 100.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 items(gattLines) { line ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
