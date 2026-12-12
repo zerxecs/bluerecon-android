@@ -11,7 +11,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -111,12 +110,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun DeviceCard(
-        item: ScanDevice,
-        onCopyDevice: () -> Unit,
-        onCopyAdvertisement: () -> Unit,
-        onInspect: () -> Unit
-    ) {
+    private fun DeviceCard(item: ScanDevice, onCopyDevice: () -> Unit, onCopyAdvertisement: () -> Unit, onInspect: () -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium)
@@ -197,7 +191,7 @@ class MainActivity : ComponentActivity() {
         0x004C -> "Apple"
         0x0075 -> "Samsung"
         0x00E0 -> "Google"
-        0x0131 -> "小米 / Xiaomi"
+        0x0131 -> "Xiaomi"
         0x0157 -> "Huawei"
         0x02E5 -> "Nordic Semiconductor"
         else -> "Unknown vendor"
@@ -231,6 +225,7 @@ class MainActivity : ComponentActivity() {
         val serviceData = JSONObject()
         d.serviceData.forEach { (uuid, value) -> serviceData.put(uuid, value) }
         put("service_data", serviceData)
+        put("raw_advertisement_hex", d.rawAdvertisementHex ?: JSONObject.NULL)
         put("last_seen_epoch_ms", d.lastSeen)
     }
 
