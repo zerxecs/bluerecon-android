@@ -38,7 +38,8 @@ class BleScanner(context: Context, private val onDevice: (ScanDevice) -> Unit, p
                     txPower = record?.txPowerLevel?.takeIf { it != Int.MIN_VALUE },
                     advertiseFlags = record?.advertiseFlags,
                     manufacturerData = manufacturer,
-                    serviceData = serviceData
+                    serviceData = serviceData,
+                    rawAdvertisementHex = record?.bytes?.toHex()
                 )
             )
         }
@@ -69,5 +70,5 @@ class BleScanner(context: Context, private val onDevice: (ScanDevice) -> Unit, p
         scanning = false
     }
 
-    private fun ByteArray.toHex(): String = joinToString("") { "%02X".format(it) }
+    private fun ByteArray.toHex(): String = joinToString("") { "%02X".format(it.toInt() and 0xFF) }
 }
