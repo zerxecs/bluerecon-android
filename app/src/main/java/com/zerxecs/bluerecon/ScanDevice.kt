@@ -10,5 +10,6 @@ data class ScanDevice(
     val advertiseFlags: Int? = null,
     val manufacturerData: Map<Int, String> = emptyMap(),
     val serviceData: Map<String, String> = emptyMap(),
+    val rawAdvertisementHex: String? = null,
     val rssiHistory: List<Int> = listOf(rssi)
 )
